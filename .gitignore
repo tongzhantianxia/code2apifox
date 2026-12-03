@@ -1,0 +1,10 @@
+.gradle-home/
+.gradle/
+build/
+out/
+.idea/
+*.iml
+.intellijPlatform/
+.DS_Store
+
+verification-*

@@ -1,0 +1,114 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+
+plugins {
+    id 'java'
+    id 'org.jetbrains.intellij.platform' version '2.20.1'
+}
+
+group = 'com.jerry'
+version = '1.0.10'
+
+repositories {
+    mavenCentral()
+    intellijPlatform { defaultRepositories() }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+dependencies {
+    intellijPlatform {
+        local('/Applications/IntelliJ IDEA.app')
+        bundledPlugin('com.intellij.java')
+        testFramework(TestFrameworkType.Platform.INSTANCE)
+    }
+    // JUnit 6.x is what the IntelliJ platform test framework expects; mixing it
+    // with a 5.x jupiter engine makes the vintage engine fail at init time.
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+    // Platform test fixtures (BasePlatformTestCase) still extend junit.framework.TestCase.
+    testImplementation 'junit:junit:4.13.2'
+}
+
+intellijPlatform {
+    pluginConfiguration {
+        id = 'com.jerry.code2apifox'
+        name = 'Code2Apifox'
+        version = project.version
+        vendor { name = 'jerry' }
+        ideaVersion {
+            sinceBuild = '263'
+            // No untilBuild: keeps the plugin installable on newer IDE builds.
+        }
+        description = '''
+<p>Scan Java REST controllers and generate an OpenAPI 3.0 document, then upload it to Apifox in one click.</p>
+<ul>
+  <li>Spring MVC / JAX-RS / custom annotation support</li>
+  <li>DTO schema generation with Jackson + validation + Javadoc support</li>
+  <li>Extensible annotation rules (settings UI + extension point)</li>
+</ul>
+'''
+        changeNotes = '''1.0.10
+- 刷新按钮单独占一行，不再挤在「模块」下拉框里（设置页打开时仍会自动读取一次）
+- 「URL 前缀」合并为一个输入框：填 /de2api 这样的统一前缀就是 BasePath，需要时再追加 类名=前缀 兜底
+- 1.0.9
+- 设置页的项目与模块改为从 Apifox 读取：填好令牌后点刷新，依次选择团队 / 项目 / 模块，不再手抄 ID
+- 上传时带上 moduleId，接口进入所选模块的接口、数据模型进入该模块的数据模型
+- 新增 JSON 解析器，读取 Apifox 团队 / 项目 / 模块列表无需额外依赖
+- 1.0.8
+- 泛型参数按引用处显式绑定，PageInfo<T> 里的 List<T> 现在解析成 List<具体类型>（部分模块未建索引时也成立）
+- @Parameter(hidden = true) / @RequestAttribute / @SessionAttribute 等由服务端注入的参数不再展开成查询参数
+- @Parameters({@Parameter(name=..., description=...)}) 与 @ApiImplicitParams 的参数说明会写入接口定义
+- 返回 ModelAndView 的视图方法按 HTML 处理，不再当成 JSON 模型
+- 1.0.7
+- 修复未解析泛型参数被合并成同一个组件的问题（CommonResult<List<A>> 与 CommonResult<List<B>> 现在各有独立 schema）
+- 父类与祖父类的字段一并生成，泛型沿继承链代入
+- GET / DELETE 上的 POJO 参数展开为 query 参数，路径模板里缺参数时自动补 required 的 path 参数
+- HttpServletRequest / HttpServletResponse 等容器注入参数不再出现在接口定义里
+- void 返回值不再生成空的响应体
+- 一个方法映射多条路由（"/" 与 "/{id}"）时，path 参数只出现在含该占位符的路由上
+- 1.0.6
+- 仓库移除内置的工程专属样例，真实工程扫描改为由 -Dcode2apifox.scan.dir 指定的通用测试
+- 1.0.5
+- 新增「URL 前缀补充」：只发布 SDK、没有实现类的接口也能拿到正确前缀
+- 支持 @Hidden / @Operation(hidden = true)，被隐藏的接口与字段不再生成
+- 实现类自己重新声明的映射不再被接口上的 @Hidden 隐藏
+- 1.0.4
+- 路由写在接口、前缀写在实现类时，扫描接口也会用实现类的前缀补全 URL
+- 描述与分组自动从声明方法/父接口继承
+- 接口与实现同时被扫到时只保留一条接口
+- 1.0.3
+- 接口与父类上的路径注解参与拼接，顺序为实现类自身 → 最近父类型
+- 实现类重写方法时无需重复路由注解，接口声明依然生效
+- 同一方法与路径只生成一个接口，接口/实现重复声明不再重复
+- 1.0.2
+- 类上的路径注解统一作为前缀拼接到方法路径前
+- 多个类级路径注解按源码顺序拼接，同一注解多值仍为并列候选
+- 类上有路径注解即视为控制器，无需 @RestController
+- 1.0.1：修复菜单项在 Tools 菜单中不可见的问题
+- 1.0.1：未选中目录时不再静默失败，改为给出明确提示
+- 1.0.1：注解类未被索引时仍能按源码中的简名匹配
+- 1.0.1：扫描结果为空时列出排查步骤'''
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:none'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'idea.home.path', '/Applications/IntelliJ IDEA.app/Contents'
+
+    // Optional scan of a source tree outside this repository, see
+    // ExternalSourcesScanTest. Values are read from the Gradle command line,
+    // for example -Dcode2apifox.scan.dir=/path/to/project.
+    ['dir', 'packages', 'reference', 'rule', 'override'].each { name ->
+        String value = providers.systemProperty("code2apifox.scan.${name}").orNull
+        if (value != null && !value.isBlank()) {
+            systemProperty "code2apifox.scan.${name}", value
+        }
+    }
+}

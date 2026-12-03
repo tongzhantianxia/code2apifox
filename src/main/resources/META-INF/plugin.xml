@@ -1,0 +1,66 @@
+<idea-plugin>
+    <id>com.jerry.code2apifox</id>
+    <name>Code2Apifox</name>
+    <vendor>jerry</vendor>
+
+    <description><![CDATA[
+        <p>扫描 Java 源码中的 Controller，生成 OpenAPI 3.0 文档并一键上传到 Apifox。</p>
+        <ul>
+            <li>支持 Spring MVC（<code>@RestController</code>、<code>@GetMapping</code> 等）与 JAX-RS（<code>@Path</code>、<code>@GET</code> 等）</li>
+            <li>基于 PSI 递归解析请求体与响应体，自动生成 <code>components.schemas</code>，支持泛型与嵌套类型</li>
+            <li>自定义注解扩展：任意框架的路由/参数/描述注解都能在设置里映射，无需改代码</li>
+            <li>上传支持覆盖策略、目标目录、数据模型目录等 Apifox 导入参数</li>
+        </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.java</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+                serviceImplementation="com.jerry.code2apifox.settings.ApifoxSettings"/>
+        <applicationService
+                serviceImplementation="com.jerry.code2apifox.settings.ApifoxCredentials"/>
+
+        <projectConfigurable
+                id="com.jerry.code2apifox.settings"
+                displayName="Code2Apifox"
+                provider="com.jerry.code2apifox.settings.ApifoxSettingsConfigurableProvider"/>
+
+        <notificationGroup
+                id="Code2Apifox"
+                displayType="BALLOON"/>
+    </extensions>
+
+    <extensionPoints>
+        <extensionPoint name="annotationRules"
+                        interface="com.jerry.code2apifox.settings.AnnotationRuleProvider"
+                        dynamic="true"/>
+    </extensionPoints>
+
+    <actions>
+        <action id="Code2Apifox.GenerateOpenApi"
+                class="com.jerry.code2apifox.action.GenerateOpenApiAction"
+                text="生成 OpenAPI 文档"
+                description="扫描选中目录下的 Controller 并生成 OpenAPI 3.0 文档">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+
+        <action id="Code2Apifox.UploadToApifox"
+                class="com.jerry.code2apifox.action.UploadToApifoxAction"
+                text="上传到 Apifox"
+                description="扫描选中目录下的 Controller，生成 OpenAPI 并上传到 Apifox">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+
+        <action id="Code2Apifox.Diagnose"
+                class="com.jerry.code2apifox.action.DiagnoseAction"
+                text="检查扫描环境"
+                description="列出扫描目录、控制器注解配置与识别到的接口，用于排查动作无反应的问题">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>
